@@ -567,7 +567,8 @@ const aa_nimet = // Aku Ankan taskukirjat
     ["Aurinkotervehdys","256 sivua","8/2026",20260806],
     ["Sormuksen kirous","256 sivua","9/2026",20260903],
     ["Kerran kuussa","256 sivua","10/2026", 20261001],
-    ["Mörkökööri","256 sivua","11/2026",20261105]
+    ["Mörkökööri","256 sivua","11/2026",20261105],
+    ["Hurttani Hei!","256 sivua","12/2026",20261203]
 ]
 
 const rs_partial_data = // Roope-sedät
