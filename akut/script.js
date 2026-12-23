@@ -43,10 +43,11 @@ const dropdownButton = document.querySelector(".dropdown-button");
 const dropdownButton2 = document.querySelector(".book-series-button");
 
 let aa_data = [], rs_data = [], t2_data= [], mt_data=[], al_data=[], latest=[];
+/*
 const special = ["aa-134","aa-149","aa-151","aa-152","aa-155","aa-156","aa-249","aa-264","aa-294","aa-321","aa-343","aa-356","aa-368","aa-424","aa-448","aa-462","aa-468","aa-476",
                  "aa-447","aa-458","aa-469","aa-470","aa-471","aa-473","aa-474","aa-484","aa-487","aa-490","aa-499","aa-500","aa-501","aa-502","aa-504","aa-505","aa-506","aa-519","aa-543","aa-545","aa-549","t2-11",
                  "t2-15","t2-34","t2-35","t2-37","t2-47","t2-87","t2-109"];
-
+*/
 // Luodaan kaikki Aku Ankan taskukirjojen tiedot
 aa_nimet.forEach(
     function (da, index) {
@@ -789,6 +790,7 @@ function createBook(itm,ndx,sername) {
     ownershipdiv.appendChild(ownership);
     info.appendChild(ownershipdiv);
 
+    /*
     let specialflag = false;
 
     special.forEach((one) => {
@@ -799,11 +801,12 @@ function createBook(itm,ndx,sername) {
             }
         }
     });
+    */
 
     const otherdiv = document.createElement("div");
     otherdiv.className = "otherdiv"
-    //otherdiv.textContent = "#"+ndx;
-    otherdiv.textContent = (specialflag == true) ? "###" : "#"+ndx;
+    otherdiv.textContent = "#"+ndx;
+    //otherdiv.textContent = (specialflag == true) ? "###" : "#"+ndx;
 
     book.appendChild(otherdiv);
     book.appendChild(image);
