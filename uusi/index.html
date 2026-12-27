@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Kirjakokoelma</title>
+  <script>
+    // Aseta tallennettu teema ennen ensimmäistä piirtoa.
+    try {
+      const t = localStorage.getItem("kirjakokoelma.theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <!-- Supabasen selainkirjasto ja nykyiset kirjalistat. Latausjärjestys on tärkeä. -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="data/aa_data.js"></script>
+  <script defer src="data/rs_data.js"></script>
+  <script defer src="data/t2_data.js"></script>
+  <script defer src="data/mt_data.js"></script>
+  <script defer src="data/al_data.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Siirry sisältöön</a>
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <button class="brand" id="homeButton" type="button" aria-label="Kirjakokoelma – kirjasarja">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <!-- Kirjakokoelma -->
+        <span id="brandTitle">Kirjakokoelma</span>
+      </button>
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navigation">
+        <span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span>
+        Valikko
+      </button>
+      <nav class="navigation" id="navigation" aria-label="Päävalikko">
+        <label class="sr-only" for="seriesSelect">Kirjasarja</label>
+        <select id="seriesSelect" class="series-select"></select>
+        <button class="nav-button" id="searchButton" type="button">Haku</button>
+        <button class="nav-button" id="latestButton" type="button">Viimeksi lisätyt</button>
+        <div class="quick-wrap" id="quickWrap" hidden>
+          <label class="sr-only" for="quickSelect">Pikavalinnat</label>
+          <select id="quickSelect" aria-label="Siirry kirjanumeroon"></select>
+        </div>
+        <label class="sr-only" for="themeSelect">Teema</label>
+        <select id="themeSelect" aria-label="Teema">
+          <option value="system">Järjestelmä</option>
+          <option value="light">Vaalea</option>
+          <option value="dark">Tumma</option>
+        </select>
+        <button class="edit-button" id="editButton" type="button" aria-pressed="false">Muokkaustila</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page" id="main">
+    <noscript><p class="notice error">Tarvitset JavaScriptin kirjakokoelman käyttämiseen.</p></noscript>
+    <div class="edit-banner" id="editBanner" hidden>
+      <strong>Muokkaustila käytössä</strong>
+      <span>Muutokset tallennetaan automaattisesti.</span>
+    </div>
+    <section id="seriesView" aria-labelledby="seriesTitle">
+      <div class="page-heading">
+        <div>
+          <h1 id="seriesTitle">Kirjakokoelma</h1>
+          <p class="muted update-label" id="updatedLabel">Omistustietojen päivitysaika –</p>
+        </div>
+        <button class="secondary-button refresh-button" id="refreshButton" type="button">Päivitä tiedot</button>
+      </div>
+      <div class="stats-panel" aria-label="Kirjasarjan tilastot">
+        <dl class="stats-grid">
+          <div class="stat"><dt>Kirjoja</dt><dd id="statTotal">–</dd></div>
+          <div class="stat"><dt>Omistan</dt><dd id="statOwned">–</dd></div>
+          <div class="stat"><dt>Puuttuu</dt><dd id="statMissing">–</dd></div>
+          <div class="stat"><dt>Kotona</dt><dd id="statHome">–</dd></div>
+          <div class="stat"><dt>Savonlinnassa</dt><dd id="statSln">–</dd></div>
+          <div class="stat"><dt>Kattavuus</dt><dd id="statPercent">–</dd></div>
+        </dl>
+        <progress id="coverage" max="100" value="0" aria-label="Kokoelman kattavuus" hidden></progress>
+      </div>
+      <div class="list-tools">
+        <label for="ownershipFilter" class="filter-label">Näytä</label>
+        <select id="ownershipFilter">
+          <option value="all">Kaikki kirjat</option>
+          <option value="owned">Omistetut</option>
+          <option value="none">Puuttuvat</option>
+          <option value="home">Kotona</option>
+          <option value="sln">Savonlinnassa</option>
+        </select>
+        <p id="seriesCount" class="muted result-count" aria-live="polite"></p>
+      </div>
+      <p class="notice" id="seriesNotice" role="status" hidden></p>
+      <div class="book-list" id="seriesList"></div>
+    </section>
+
+    <section id="searchView" aria-labelledby="searchTitle" hidden>
+      <div class="page-heading"><h1 id="searchTitle">Haku</h1></div>
+      <div class="search-panel">
+        <label for="searchInput">Hae kirjoja</label>
+        <input id="searchInput" type="search" placeholder="Nimi, numero, julkaisuvuodet tai kuvaus" autocomplete="off">
+        <label for="searchSeries">Kirjasarja</label>
+        <select id="searchSeries"><option value="all">Kaikki kirjasarjat</option></select>
+      </div>
+      <p class="muted result-count search-count" id="searchCount" aria-live="polite"></p>
+      <div class="book-list" id="searchList"></div>
+    </section>
+
+    <section id="latestView" aria-labelledby="latestTitle" hidden>
+      <div class="page-heading">
+        <div>
+          <h1 id="latestTitle">Viimeksi lisätyt</h1>
+          <p class="muted">20 uusinta kirjaa kaikista kirjasarjoista</p>
+        </div>
+      </div>
+      <p class="notice" id="latestNotice" hidden></p>
+      <div class="book-list" id="latestList"></div>
+    </section>
+  </main>
+
+  <button class="back-top" id="backTop" type="button" aria-label="Takaisin sivun alkuun" title="Takaisin ylös" hidden>↑</button>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog class="login-dialog" id="loginDialog" aria-labelledby="loginTitle">
+    <form id="loginForm">
+      <h2 id="loginTitle">Muokkaustila</h2>
+      <p class="muted">Anna ylläpitäjän salasana.</p>
+      <label for="password">Salasana</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <p id="loginError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="secondary-button" id="cancelLogin" type="button">Peruuta</button>
+        <button class="primary-button" id="loginSubmit" type="submit">Kirjaudu</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

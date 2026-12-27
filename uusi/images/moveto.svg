@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="512" height="512"
+     viewBox="0 0 512 512">
+  <g fill="none"
+     stroke="#000000"
+     stroke-width="31"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Vasemmanpuoleinen kolmio -->
+    <path d="M43 112 L251 255 L43 399 Z"/>
+
+    <!-- Oikeanpuoleinen kolmio, keskeltä avoin -->
+    <path d="M251 192 L251 112 L459 255 L251 399 L251 319"/>
+  </g>
+</svg>
