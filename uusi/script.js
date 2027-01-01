@@ -33,7 +33,13 @@
   const setStorage = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
   const fmtNumber = new Intl.NumberFormat("fi-FI");
   const fmtPercent = new Intl.NumberFormat("fi-FI", { maximumFractionDigits: 1 });
-  const fmtUpdatedDate = new Intl.DateTimeFormat("fi-FI", { day: "numeric", month: "numeric", year: "numeric" });
+  /* const fmtUpdatedDate = new Intl.DateTimeFormat("fi-FI", { day: "numeric", month: "numeric", year: "numeric" }); */
+  const fmtUpdatedDate = new Intl.DateTimeFormat("fi-FI", {
+    weekday: "long",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric"
+  });
   const fmtUpdatedTime = new Intl.DateTimeFormat("fi-FI", { hour: "numeric", minute: "2-digit" });
 
   // Oma kopio numerojärjestyksessä; alkuperäisiin listoihin ei kosketa.
@@ -60,7 +66,7 @@
     series.ownership = new Map();
     series.loadState = "idle"; // idle | loading | ready | error
     series.loadError = "";
-    series.pending = new Set();
+    series.pending = new Map();
     series.updated = null;
     series.updatedError = false;
     series.updatedVersion = 0;
@@ -97,6 +103,7 @@
   let highlightTimer;
   let searchTimer;
   let pendingJump = null;
+  let returnToResults = null;
   const mobileMenu = matchMedia("(max-width: 1200px)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -129,7 +136,8 @@
   }
 
   function updateNavigation() {
-    $("brandTitle").textContent = activeSeries.name;
+    const title = view === "series" ? activeSeries.name : $(view + "Button").textContent;
+    $("brandTitle").textContent = title;
     $("seriesSelect").value = view === "series" ? activeSeries.id : "";
     $("searchButton").toggleAttribute("aria-current", false);
     $("latestButton").toggleAttribute("aria-current", false);
@@ -142,9 +150,10 @@
     $("editButton").disabled = authenticating || (editing && hasPendingWrites());
     $("refreshButton").disabled = !client || activeSeries.loadState === "loading" || activeSeries.pending.size > 0;
     $("seriesView").hidden = view !== "series";
+    $("backResults").hidden = !returnToResults;
     $("searchView").hidden = view !== "search";
     $("latestView").hidden = view !== "latest";
-    document.title = (view === "series" ? activeSeries.name : view === "search" ? "Haku" : "Viimeksi julkaistut") + " – Kirjakokoelma";
+    document.title = title + " – Kirjakokoelma";
   }
 
   function applyTheme(theme) {
@@ -286,7 +295,7 @@
 
   function makeOwnershipControls(series, book) {
     const wrap = el("div", "ownership-area");
-    const status = statusOf(series, book);
+    const status = series.pending.get(book.nro) ?? statusOf(series, book);
     const saving = series.pending.has(book.nro);
     if (editing && series.loadState === "ready") {
       const group = el("div", "status-choices");
@@ -302,7 +311,7 @@
         group.append(button);
       }
       wrap.append(group);
-      if (saving) wrap.append(el("p", "muted", "Tallennetaan…"));
+      if (saving) wrap.append(el("p", "muted saving-message", "Tallennetaan…"));
     } else {
       const label = status === "unknown"
         ? (series.loadState === "error" ? "Omistustieto ei saatavilla" : "Omistustietoa ladataan…")
@@ -316,6 +325,7 @@
     const card = el("article", "book-card");
     card.id = bookCardId(series, book);
     card.tabIndex = -1;
+    card.append(el("span", "book-number", "#" + String(book.nro).padStart(3, "0")));
     const content = el("div", "book-content");
     if (text(book.na)) content.append(el("p", "book-years", text(book.na)));
     content.append(el("h2", "book-title", text(book.ti) || "Nimetön kirja"));
@@ -331,15 +341,39 @@
     // Myös näppäimistön Enter avaa kirjan. Omistustietoja ei haeta tässä näkymässä.
     card.addEventListener("click", event => {
       event.preventDefault();
+      returnToResults = { view, card, scrollY: window.scrollY };
       openSeries(series, book.nro);
     });
     const content = el("div", "book-content");
-    content.append(el("p", "book-meta", series.name + " · Nro " + book.nro));
+    content.append(el("p", "book-meta", series.name));
     if (text(book.na)) content.append(el("p", "book-years", text(book.na)));
     content.append(el("h2", "book-title", text(book.ti) || "Nimetön kirja"));
+    if (text(book.st)) content.append(el("p", "book-description", text(book.st)));
     if (latest) content.append(el("p", "book-meta", "Julkaistu " + formatPublicationDate(book.ts)));
     card.append(createCover(book), content);
     return card;
+  }
+
+  let coverageFrame;
+
+  function updateCoverage(ready, percent) {
+    const bar = $("coverage");
+    const entering = bar.hidden && ready;
+    bar.hidden = !ready;
+    cancelAnimationFrame(coverageFrame);
+    if (!entering || !percent || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      bar.value = percent;
+      return;
+    }
+
+    bar.value = 0;
+    const start = performance.now();
+    function animate(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 1500));
+      bar.value = percent * (1 - (1 - progress) ** 3);
+      if (progress < 1) coverageFrame = requestAnimationFrame(animate);
+    }
+    coverageFrame = requestAnimationFrame(animate);
   }
 
   function updateStats(series) {
@@ -360,8 +394,7 @@
     $("statHome").textContent = ready ? fmtNumber.format(home) : "–";
     $("statSln").textContent = ready ? fmtNumber.format(sln) : "–";
     $("statPercent").textContent = ready ? fmtPercent.format(percent) + " %" : "–";
-    $("coverage").hidden = !ready;
-    $("coverage").value = percent;
+    updateCoverage(ready, percent);
   }
 
   function renderSeriesList() {
@@ -478,7 +511,9 @@
   }
 
   function openSeries(series, nro = null) {
+    if (nro == null) returnToResults = null;
     const alreadyHere = view === "series" && activeSeries === series;
+    if (!alreadyHere) $("coverage").hidden = true;
     view = "series";
     activeSeries = series;
     setStorage(STORAGE.series, series.id);
@@ -502,17 +537,19 @@
   function updateVisibleCard(series, book) {
     if (view !== "series" || activeSeries !== series) return;
     const card = $(bookCardId(series, book));
-    if (!card || !matchesFilter(series, book)) {
-      renderSeriesList();
+    if (!matchesFilter(series, book)) {
+      card?.remove();
+      if (!$("seriesList").childElementCount) renderSeriesList();
       return;
     }
+    if (!card) return renderSeriesList();
     card.querySelector(".ownership-area")?.replaceWith(makeOwnershipControls(series, book));
   }
 
   async function saveOwnership(series, book, status) {
     if (!client || !editing || authenticating || series.loadState !== "ready" ||
         series.pending.has(book.nro) || series.needsReload || !Object.hasOwn(LABELS, status) || statusOf(series, book) === status) return;
-    series.pending.add(book.nro);
+    series.pending.set(book.nro, status);
     updateVisibleCard(series, book);
     updateNavigation();
     const values = { numero: book.nro, omistan: status !== "none", sln: status === "sln" };
@@ -526,7 +563,7 @@
         throw new Error("Palvelin ei vahvistanut tallennettua omistustietoa.");
       }
       series.ownership.set(book.nro, data);
-      showToast("Tallennettu: " + LABELS[status]);
+      showToast((text(book.ti) || "Kirja " + book.nro) + " – " + LABELS[status] + " tallennettu");
       // Haetaan triggerin oikeasti tallentama päivitysaika, ei selaimen kellonaikaa.
       void loadUpdated([series]);
     } catch (error) {
@@ -618,11 +655,17 @@
     notice.textContent = "Huom. osa kirjalistoista ei latautunut, joten luettelo voi olla puutteellinen.";
   }
 
-  function openOtherView(nextView) {
+  function openOtherView(nextView, previous = null) {
+    returnToResults = null;
     view = nextView;
     pendingJump = null;
     closeMenu();
     updateNavigation();
+    if (previous) {
+      previous.card.focus({ preventScroll: true });
+      window.scrollTo({ top: previous.scrollY, behavior: "instant" });
+      return;
+    }
     goTop();
     if (view === "search") {
       renderSearch();
@@ -795,6 +838,9 @@
     }
   });
   mobileMenu.addEventListener("change", closeMenu);
+  $("backResults").addEventListener("click", () => {
+    if (returnToResults) openOtherView(returnToResults.view, returnToResults);
+  });
   $("backTop").addEventListener("click", () => goTop(true));
   window.addEventListener("scroll", () => { $("backTop").hidden = window.scrollY < 450; }, { passive: true });
 
